@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>FSBible</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&display=swap');
+
+    :root {
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --ink: #1a1a1a;
+      --ink-2: #4a4a4a;
+      --ink-3: #888;
+      --accent: #2563eb;
+      --accent-dim: #93c5fd;
+      --key: #dc2626;
+      --border: #e5e5e5;
+      --border-2: #d0d0d0;
+      --sidebar-bg: #f2f1ee;
+      --sidebar-w: 280px;
+      --font-body: 'Lora', Georgia, serif;
+      --font-ui: 'Inter', system-ui, sans-serif;
+      --vnum: #bbb;
+      --tag-bg: #eff6ff;
+      --tag-color: #1d4ed8;
+    }
+
+    .dark {
+      --bg: #141414;
+      --surface: #1e1e1e;
+      --ink: #e8e8e8;
+      --ink-2: #aaa;
+      --ink-3: #666;
+      --accent: #60a5fa;
+      --accent-dim: #1d4ed8;
+      --key: #f87171;
+      --border: #2a2a2a;
+      --border-2: #333;
+      --sidebar-bg: #181818;
+      --vnum: #444;
+      --tag-bg: #1e3a5f;
+      --tag-color: #93c5fd;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { font-size: 18px; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      line-height: 1.8;
+      overflow-x: hidden;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    /* ── Layout ── */
+    #app { display: flex; min-height: 100vh; }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: var(--sidebar-w);
+      min-height: 100vh;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 100;
+      overflow-y: auto;
+      transition: transform 0.3s ease, background 0.25s;
+    }
+    #sidebar.hidden { transform: translateX(-100%); }
+
+    .sidebar-logo {
+      padding: 24px 20px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo h1 {
+      font-family: var(--font-ui);
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+    .sidebar-logo p {
+      font-family: var(--font-ui);
+      font-size: 0.72rem;
+      color: var(--ink-3);
+      margin-top: 2px;
+    }
+
+    .book-list { padding: 8px 0; flex: 1; }
+
+    .book-title-btn {
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 8px 16px;
+      font-family: var(--font-ui);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-3);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: color 0.15s;
+    }
+    .book-title-btn:hover { color: var(--ink); }
+    .book-title-btn .arrow {
+      font-size: 0.55rem;
+      transition: transform 0.2s;
+      opacity: 0.5;
+    }
+    .book-title-btn.open .arrow { transform: rotate(90deg); }
+
+    .chapter-links { display: none; padding: 2px 0 10px; }
+    .chapter-links.open { display: block; }
+
+    .chapter-link {
+      display: block;
+      padding: 6px 16px 6px 24px;
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-decoration: none;
+      transition: color 0.15s, background 0.15s;
+      border-radius: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chapter-link:hover { color: var(--ink); background: rgba(0,0,0,0.04); }
+    .dark .chapter-link:hover { background: rgba(255,255,255,0.04); }
+    .chapter-link.active {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* ── Main ── */
+    #main {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      transition: margin-left 0.3s ease;
+    }
+    #main.full { margin-left: 0; }
+
+    /* ── Topbar ── */
+    #topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: background 0.25s;
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--ink-2);
+      padding: 6px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      transition: background 0.15s, color 0.15s;
+      font-family: var(--font-ui);
+    }
+    .icon-btn:hover { background: var(--border); color: var(--ink); }
+
+    #breadcrumb {
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      color: var(--ink-3);
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #breadcrumb strong { color: var(--ink); font-weight: 500; }
+
+    .topbar-right { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+
+    /* ── Scripture ── */
+    #scripture {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 56px 40px 100px;
+      width: 100%;
+    }
+
+    /* Book header */
+    .book-header {
+      margin-bottom: 56px;
+      padding-bottom: 40px;
+      border-bottom: 1px solid var(--border);
+    }
+    .book-eyebrow {
+      font-family: var(--font-ui);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    .book-name {
+      font-family: var(--font-body);
+      font-size: 2.2rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.2;
+      margin-bottom: 10px;
+      letter-spacing: -0.02em;
+    }
+    .book-subtitle {
+      font-size: 1.05rem;
+      font-style: italic;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+
+    /* Chapter */
+    .chapter {
+      margin-bottom: 60px;
+      scroll-margin-top: 72px;
+    }
+    .chapter-header {
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .chapter-eyebrow {
+      font-family: var(--font-ui);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 6px;
+    }
+    .chapter-title {
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+      margin-bottom: 6px;
+    }
+    .chapter-tagline {
+      font-style: italic;
+      font-size: 0.92rem;
+      color: var(--ink-2);
+    }
+
+    /* Verses */
+    .verses { }
+    .verse {
+      display: flex;
+      gap: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      align-items: baseline;
+    }
+    .verse:last-child { border-bottom: none; }
+    .vnum {
+      font-family: var(--font-ui);
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--vnum);
+      min-width: 22px;
+      text-align: right;
+      padding-top: 4px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .vtext {
+      font-size: 1rem;
+      line-height: 1.8;
+      color: var(--ink);
+    }
+    .vtext.key {
+      color: var(--key);
+    }
+    .vtext code {
+      font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+      background: var(--tag-bg);
+      color: var(--tag-color);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.82em;
+    }
+
+    .chapter-sep {
+      text-align: center;
+      margin: 48px 0;
+      color: var(--border-2);
+      font-size: 0.8rem;
+      letter-spacing: 0.5em;
+      user-select: none;
+    }
+
+    /* ── Home / TOC ── */
+    #home {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 56px 40px 100px;
+      width: 100%;
+    }
+    .home-header { margin-bottom: 48px; }
+    .home-title {
+      font-size: 2.8rem;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 12px;
+    }
+    .home-desc {
+      font-size: 1.05rem;
+      color: var(--ink-2);
+      line-height: 1.7;
+      max-width: 520px;
+    }
+    .home-stats {
+      margin-top: 16px;
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      color: var(--ink-3);
+    }
+    .home-stats span { margin-right: 16px; }
+
+    .toc-label {
+      font-family: var(--font-ui);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 12px;
+      margin-top: 40px;
+    }
+
+    .toc-book {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .toc-book:hover { opacity: 0.7; }
+    .toc-book:first-of-type { border-top: 1px solid var(--border); }
+
+    .toc-num {
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
+      color: var(--ink-3);
+      min-width: 24px;
+    }
+    .toc-info { flex: 1; }
+    .toc-book-name {
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+    .toc-book-desc {
+      font-size: 0.85rem;
+      color: var(--ink-2);
+      font-style: italic;
+    }
+    .toc-arrow {
+      font-family: var(--font-ui);
+      color: var(--ink-3);
+      font-size: 0.9rem;
+    }
+
+    /* ── Nav footer ── */
+    #nav-footer {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 28px 40px 64px;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .nav-btn {
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--ink-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      max-width: 48%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+
+    /* ── Progress ── */
+    #progress-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2px;
+      background: var(--accent);
+      z-index: 999;
+      transition: width 0.1s;
+    }
+
+    /* ── Overlay ── */
+    #overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.3);
+      z-index: 90;
+      backdrop-filter: blur(2px);
+    }
+    #overlay.visible { display: block; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+    /* ── Mobile ── */
+    @media (max-width: 860px) {
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.visible { transform: translateX(0); }
+      #main { margin-left: 0 !important; }
+      #scripture, #home, #nav-footer { padding-left: 20px; padding-right: 20px; }
+    }
+    @media (max-width: 520px) {
+      html { font-size: 17px; }
+      .book-name { font-size: 1.7rem; }
+      #topbar { padding: 0 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="progress-bar" style="width:0"></div>
+<div id="overlay"></div>
+
+<div id="app">
+  <nav id="sidebar">
+    <div class="sidebar-logo">
+      <h1>FSBible</h1>
+      <p>Full Stack Engineering</p>
+    </div>
+    <div class="book-list" id="book-list"></div>
+  </nav>
+
+  <div id="main">
+    <div id="topbar">
+      <button class="icon-btn" id="menu-btn" title="Menu">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/>
+        </svg>
+      </button>
+      <div id="breadcrumb"><strong>FSBible</strong></div>
+      <div class="topbar-right">
+        <button class="icon-btn" id="font-down" title="Smaller">A−</button>
+        <button class="icon-btn" id="font-up" title="Larger">A+</button>
+        <button class="icon-btn" id="dark-toggle" title="Dark mode">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M6 .278a.768.768 0 0 1 .08.858 7.208 7.208 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277.527 0 1.04-.055 1.533-.16a.787.787 0 0 1 .81.316.733.733 0 0 1-.031.893A8.349 8.349 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.752.752 0 0 1 6 .278z"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="home-btn" title="Contents">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M6.5 14.5v-3.505c0-.245.25-.495.5-.495h2c.25 0 .5.25.5.5v3.5a.5.5 0 0 0 .5.5h4a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.146-.354L13 5.793V2.5a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1.293L8.354 1.146a.5.5 0 0 0-.708 0l-6 6A.5.5 0 0 0 1.5 7.5v7a.5.5 0 0 0 .5.5h4a.5.5 0 0 0 .5-.5z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="content"></div>
+  </div>
+</div>
+
+<script>
+const BOOKS = [
+  {
+    id: 'foundations',
+    name: 'Foundations',
+    subtitle: 'First principles of the craft.',
+    chapters: [
+      {
+        id: 'mindset',
+        title: 'The Engineer\'s Mindset',
+        tagline: 'Before the first line of code, comes the first clear thought.',
+        verses: [
+          { n:1, t: 'Think in systems, not in lines. Every piece of code is a promise to the machine and to everyone who maintains it after you.' },
+          { n:2, t: 'A full stack engineer is not someone who knows everything — it\'s someone who fears nothing. Embrace the layer you haven\'t learned yet.', key: true },
+          { n:3, t: 'The best code is code you don\'t write. Simplicity is a feature. Every line you add is a line someone has to read, test, and maintain.' },
+          { n:4, t: 'Read before you build. Understand the problem completely before writing a single function.' },
+          { n:5, t: 'There is no "frontend" and no "backend" — there is only the user\'s need and your job to meet it.' },
+          { n:6, t: 'Every bug is a lesson. The codebase is your teacher. Treat errors as signals, not as failures.' },
+          { n:7, t: 'Know why before knowing how. A correct solution to the wrong problem is still wrong.', key: true },
+          { n:8, t: 'Ship, then refine. Perfect is the enemy of deployed. But speed without care is just recklessness.' },
+          { n:9, t: 'Don\'t blame the framework, the language, or the library. Understand your tools before criticizing them.' },
+          { n:10, t: 'Document as you go. Future-you is a stranger who deserves your mercy.' },
+        ]
+      },
+      {
+        id: 'learning',
+        title: 'The Discipline of Learning',
+        tagline: 'The engineer who stops learning begins to decay.',
+        verses: [
+          { n:1, t: 'Build things. Break things. Build them again. This is the only real curriculum.' },
+          { n:2, t: 'Read documentation before tutorials. Read source code before documentation.', key: true },
+          { n:3, t: 'Learn one thing deeply before learning ten things shallowly. The T-shaped mind serves best.' },
+          { n:4, t: 'When you\'re confused, reduce. Strip away everything until only the confusion remains, then study that thing alone.' },
+          { n:5, t: 'The fundamentals never expire. HTTP, TCP, trees, hashing — these outlast every framework you\'ll learn this year.' },
+          { n:6, t: 'Copy code to understand it. Then delete the copy and rewrite it from memory.' },
+          { n:7, t: 'Every senior engineer was once a beginner who refused to quit in the first six months.' },
+          { n:8, t: 'Teach what you know. Teaching exposes the edges of your understanding.' },
+          { n:9, t: 'A year of deliberate practice beats a decade of comfortable repetition.', key: true },
+          { n:10, t: 'The Stack Overflow answer is a starting point. The question it answers is the actual lesson.' },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'frontend',
+    name: 'The Browser',
+    subtitle: 'Building what users see and touch.',
+    chapters: [
+      {
+        id: 'html-css',
+        title: 'HTML & CSS',
+        tagline: 'Structure and skin. Get these right and everything else is easier.',
+        verses: [
+          { n:1, t: 'HTML is not a programming language. It\'s a contract with the browser: this is what the content IS, not how it looks.' },
+          { n:2, t: 'Semantic HTML is not optional — it\'s accessibility, SEO, and maintainability bundled into markup.', key: true },
+          { n:3, t: 'Master the box model before touching a single framework. Margin collapse is the Sphinx\'s riddle of CSS.' },
+          { n:4, t: 'Flexbox and Grid are your two hands. Learn both. Use each where it fits.' },
+          { n:5, t: 'Write CSS mobile-first. The small screen is the truth; the large screen is the elaboration.' },
+          { n:6, t: 'Name CSS classes by purpose, not appearance. <code>btn-primary</code> survives redesigns. <code>btn-blue</code> lies when the color changes.' },
+          { n:7, t: 'Using <code>!important</code> is a confession that you\'ve lost control of specificity. Understand the cascade instead.' },
+          { n:8, t: 'CSS custom properties (variables) are the link between your design tokens and your components.', key: true },
+          { n:9, t: 'The cascade is not your enemy. It\'s an ally you haven\'t fully understood yet. Learn specificity.' },
+          { n:10, t: 'Performance starts in HTML. Every kilobyte of markup is a tax on the user\'s load time.' },
+          { n:11, t: 'Accessibility is not a feature. It\'s the measure of whether your work actually serves all people.' },
+        ]
+      },
+      {
+        id: 'javascript',
+        title: 'JavaScript',
+        tagline: 'The lingua franca of the web. Understand it deeply.',
+        verses: [
+          { n:1, t: 'JavaScript runs everywhere: browser, server, mobile, edge. Respect that power and learn its quirks.' },
+          { n:2, t: 'Understand the event loop before writing async code. It\'s the heartbeat of both Node and the browser.', key: true },
+          { n:3, t: 'Use <code>const</code> by default. Reach for <code>let</code> only with cause. Forget <code>var</code> exists.' },
+          { n:4, t: 'A Promise is a contract from the runtime. <code>async/await</code> is just a cleaner syntax for collecting on that contract.' },
+          { n:5, t: 'Closures are the soul of JavaScript. Understand what they capture over and you\'ll never fear scope again.' },
+          { n:6, t: 'Prototype inheritance is the foundation. Class syntax is the surface. Know the foundation.' },
+          { n:7, t: 'Don\'t mutate what you don\'t own. Shared mutable state is where bugs breed.', key: true },
+          { n:8, t: '<code>===</code> always. <code>==</code> opens a door to type coercion bugs that are genuinely hard to trace.' },
+          { n:9, t: 'The DOM is slow. Touch it as little as possible. Batch writes; separate them from reads.' },
+          { n:10, t: 'TypeScript is not optional once your codebase has more than two contributors and a production URL.' },
+          { n:11, t: 'Bundle size is a tax on your user\'s data plan. Tree-shake, code-split, and lazy-load with discipline.' },
+          { n:12, t: 'Test the user interaction, not the implementation detail. Playwright and Cypress are your witnesses.' },
+        ]
+      },
+      {
+        id: 'components',
+        title: 'Components & Frameworks',
+        tagline: 'Components are the atoms of the modern UI.',
+        verses: [
+          { n:1, t: 'A component owns one concern. It renders, manages its state, and communicates — nothing more.' },
+          { n:2, t: 'State flows down. Events flow up. When you break this rule, chaos follows.', key: true },
+          { n:3, t: 'Lift state only as high as it needs to go. The common ancestor is a steward, not a god.' },
+          { n:4, t: 'A component that fetches, transforms, and renders is doing too much. Separate your concerns.' },
+          { n:5, t: 'The <code>key</code> prop is not ceremony — it\'s identity. Without it, the reconciler is blind.' },
+          { n:6, t: 'Optimize last. Profile first. Premature <code>useMemo</code> is as wasteful as premature pessimism.' },
+          { n:7, t: 'Uncontrolled components are simpler. Controlled components are predictable. Know when to use each.', key: true },
+          { n:8, t: 'Every framework will eventually be replaced. The principles of component design are what carry over.' },
+          { n:9, t: 'The design system is a contract of consistency. Build it, adopt one, or watch your UI fragment over time.' },
+          { n:10, t: 'Every interactive element must be keyboard-navigable and screen-reader-readable. This is not negotiable.' },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'backend',
+    name: 'The Server',
+    subtitle: 'The logic that runs beneath everything.',
+    chapters: [
+      {
+        id: 'apis',
+        title: 'APIs',
+        tagline: 'An API is a promise. Design it like one.',
+        verses: [
+          { n:1, t: 'Design your API for the caller, not for your database schema. The consumer\'s mental model is the guide.' },
+          { n:2, t: 'REST: use nouns for resources, HTTP verbs for actions. <code>GET /orders/42</code> is correct. <code>POST /getOrder</code> is not.', key: true },
+          { n:3, t: 'Version your API from day one. The version you skip at launch is the migration you\'ll regret in production.' },
+          { n:4, t: 'A 200 response with an error inside is a lie. HTTP status codes exist for a reason — use them.' },
+          { n:5, t: 'Return consistent error shapes across all endpoints. The client shouldn\'t need a different parser per route.' },
+          { n:6, t: 'Pagination is not optional for list endpoints. Returning unbounded data to prove you can is just waste.' },
+          { n:7, t: 'GraphQL solves over-fetching and under-fetching. It introduces complexity in caching and authorization. Weigh this.' },
+          { n:8, t: 'Document your API as you build it, not after. OpenAPI specs are maps that prevent others from getting lost.', key: true },
+          { n:9, t: 'Rate limiting is how you protect your infrastructure from a single bad actor — or a single mistake.' },
+          { n:10, t: 'Idempotency means calling the same operation twice produces the same result. Build your endpoints this way.' },
+        ]
+      },
+      {
+        id: 'server',
+        title: 'The Server',
+        tagline: 'The server doesn\'t speak first. It listens.',
+        verses: [
+          { n:1, t: 'Understand the request-response cycle as well as you understand breathing. It\'s the foundation of everything web.' },
+          { n:2, t: 'Middleware is the pipeline every request passes through. Keep it thin, composable, and single-purpose.', key: true },
+          { n:3, t: 'Never trust user input. Validate at the boundary. Sanitize before storage. This is how you prevent injection.' },
+          { n:4, t: 'Environment variables are for secrets and config. Never hardcode credentials. Never commit <code>.env</code> to git.' },
+          { n:5, t: 'Logs are not for debugging in the moment — they\'re archaeology. Write them for the person who digs through them at 3am.' },
+          { n:6, t: 'Log as JSON in production. Machines parse them. Make it easy for the machines.' },
+          { n:7, t: 'Every server will eventually restart or crash. Handle <code>SIGTERM</code>; drain connections; release resources gracefully.' },
+          { n:8, t: 'Separate configuration from code. The same binary should run in development, staging, and production — only config differs.', key: true },
+          { n:9, t: 'Expose <code>/health</code> and <code>/ready</code> endpoints. Orchestrators need to know if your service is alive and ready.' },
+          { n:10, t: 'Set timeouts everywhere. A server without timeouts will accumulate open connections until it dies under its own weight.' },
+          { n:11, t: 'The 12-Factor App is not a suggestion. It\'s the shape of maintainable server software.' },
+        ]
+      },
+      {
+        id: 'auth',
+        title: 'Auth',
+        tagline: 'Who are you, and what are you allowed to do?',
+        verses: [
+          { n:1, t: 'Authentication answers: who are you? Authorization answers: what are you allowed to do? These are different problems.' },
+          { n:2, t: 'Don\'t roll your own auth. The best outcome is a working implementation of something that\'s already been solved.', key: true },
+          { n:3, t: 'Hash passwords with bcrypt, argon2, or scrypt. MD5 and SHA-1 are not password hashing — they\'re a fast lane to a breach.' },
+          { n:4, t: 'JWTs: sign properly, verify on every request, never trust the payload without verification.' },
+          { n:5, t: 'Access tokens should be short-lived. Refresh tokens should be stored securely and rotated on use.' },
+          { n:6, t: 'HTTPS everywhere. HTTP is a postcard; HTTPS is a sealed envelope. No excuses for plaintext in production.' },
+          { n:7, t: 'Principle of least privilege: grant only the permissions required. Every extra permission is an unused attack surface.', key: true },
+          { n:8, t: 'Know CSRF, session fixation, and clickjacking by name. Defeat them with <code>SameSite</code> cookies, CSRF tokens, and frame policies.' },
+          { n:9, t: 'OAuth2 is a delegation protocol. OpenID Connect is its identity layer. Use them rather than inventing equivalents.' },
+          { n:10, t: 'Multi-factor auth is not a luxury. Every account that matters deserves a second factor.' },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'data',
+    name: 'Data',
+    subtitle: 'How you store and retrieve truth.',
+    chapters: [
+      {
+        id: 'databases',
+        title: 'Databases',
+        tagline: 'Data outlives code. Treat the schema with care.',
+        verses: [
+          { n:1, t: 'The database is the most persistent part of your system. Every migration is consequential. Test it before it touches production.' },
+          { n:2, t: 'Normalize to remove redundancy. Denormalize for read performance. Know which pressure you\'re under.', key: true },
+          { n:3, t: 'An index is a promise of read speed at the cost of write overhead and storage. Add them thoughtfully; measure before and after.' },
+          { n:4, t: 'Never use <code>SELECT *</code> in production queries. Name the columns you need. Schemas change and your query breaks silently.' },
+          { n:5, t: 'Foreign keys enforce referential integrity. Without them, orphaned rows accumulate like unpaid debts.' },
+          { n:6, t: 'Transactions: Atomicity, Consistency, Isolation, Durability. Learn what each one actually guarantees.' },
+          { n:7, t: 'N+1 queries are a slow-motion disaster. Use JOINs, eager loading, or DataLoader to fetch in one what you\'ve been fetching in many.', key: true },
+          { n:8, t: 'Connection pooling is hygiene, not optimization. Without it, every request opens and closes a connection.' },
+          { n:9, t: 'Migrations are one-way doors in production. Write rollback logic as carefully as the migration itself.' },
+          { n:10, t: 'Back up your data. Test those backups. An untested backup is an unmade backup.' },
+          { n:11, t: 'Primary keys should be immutable. The identifier of a thing should not change mid-life.' },
+        ]
+      },
+      {
+        id: 'nosql',
+        title: 'NoSQL & the Question of Schema',
+        tagline: 'Freedom from schema is not freedom from discipline.',
+        verses: [
+          { n:1, t: 'Choose your database based on your access patterns, not what\'s trending. The workload picks the tool.' },
+          { n:2, t: 'Document databases shine when the document is the unit of query. When you\'re joining often, question the model.', key: true },
+          { n:3, t: 'Redis is a memory palace: fast, purposeful. Use it for caching, sessions, queues, and pub-sub.' },
+          { n:4, t: 'Eventual consistency is a trade. You gain availability and partition tolerance; you give up the guarantee of immediate truth.' },
+          { n:5, t: '"Schema-less" is a seductive lie. The schema lives in your application code. Make it explicit or pay with bugs.' },
+          { n:6, t: 'Denormalize for NoSQL read performance. Duplicating data is the cost of query simplicity.', key: true },
+          { n:7, t: 'Time-series data has dedicated tools: InfluxDB, TimescaleDB. Don\'t hammer nails with a screwdriver.' },
+          { n:8, t: 'Vector databases are the instrument of semantic search and AI memory. Know when to reach for them.' },
+        ]
+      },
+      {
+        id: 'caching',
+        title: 'Caching',
+        tagline: 'The fastest query is the one never made.',
+        verses: [
+          { n:1, t: 'Cache at the right layer: CDN for static assets, Redis for API responses, in-memory for hot computation.' },
+          { n:2, t: 'Cache invalidation is genuinely hard. Know your TTL and design for the possibility of stale data.', key: true },
+          { n:3, t: 'A cache is a bet that storing the value is cheaper than recomputing it. Measure the recompute cost before betting.' },
+          { n:4, t: 'Cache stampede: when a cache expires and thousands of requests race to repopulate it. Use probabilistic expiration or locking.' },
+          { n:5, t: 'Cache-aside pattern: check the cache, on a miss fetch from the DB, then populate the cache. Simple and effective.' },
+          { n:6, t: 'Write-through keeps cache and DB consistent at write time. Write-behind is faster but risks data loss on failure.', key: true },
+          { n:7, t: 'Not everything deserves caching. Cache what is expensive and requested often. Skip what is cheap or unique.' },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'architecture',
+    name: 'Architecture',
+    subtitle: 'The shape of systems that last.',
+    chapters: [
+      {
+        id: 'design-principles',
+        title: 'Design Principles',
+        tagline: 'A system\'s architecture is its constitution.',
+        verses: [
+          { n:1, t: 'Separation of concerns is the first principle. Every module should know its domain and stay there.' },
+          { n:2, t: 'SOLID: Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion. These are not acronyms — they\'re working principles.', key: true },
+          { n:3, t: 'DRY doesn\'t mean "never repeat a word." It means every piece of knowledge has one authoritative representation.' },
+          { n:4, t: 'The Law of Demeter: talk to your immediate collaborators, not to their collaborators\' collaborators. Long chains of dots are chains of brittle dependencies.' },
+          { n:5, t: 'High cohesion within a module, low coupling between modules. This is the balance of well-designed software.' },
+          { n:6, t: 'Prefer composition over inheritance. Build complex behavior from simple parts, not from deep hierarchies.', key: true },
+          { n:7, t: 'Design for failure. Every network call can fail. Every disk can fill. Every service can timeout. Acknowledge these facts in your code.' },
+          { n:8, t: 'The strangler fig pattern: migrate old systems gradually. The "big rewrite" is a graveyard of good intentions.' },
+          { n:9, t: 'Conway\'s Law: your architecture mirrors your team structure. Design the team to get the architecture you want.' },
+          { n:10, t: 'Optimize for the reader. Code is written once and read many times. Write for the human, not the compiler.' },
+        ]
+      },
+      {
+        id: 'distributed',
+        title: 'Distributed Systems',
+        tagline: 'Networks lie. Clocks drift. Processes die.',
+        verses: [
+          { n:1, t: 'The Fallacies of Distributed Computing: the network is not reliable, latency is not zero, bandwidth is not infinite. Know all eight.' },
+          { n:2, t: 'CAP theorem: in the presence of a network partition, you choose between consistency and availability. Not both.', key: true },
+          { n:3, t: 'Design for idempotency. Retries are inevitable. Calling an operation twice should produce the same result as calling it once.' },
+          { n:4, t: 'Circuit breakers prevent cascading failures. When a downstream service is sick, stop sending traffic so it can recover.' },
+          { n:5, t: 'Exponential backoff with jitter: retry with patience and randomness. Don\'t let a thousand clients hammer a recovering service in unison.' },
+          { n:6, t: 'Message queues decouple producers from consumers. The producer doesn\'t have to wait for the consumer to catch up.', key: true },
+          { n:7, t: 'Distributed tracing is your vision in the fog. Without it, debugging a multi-service request is guesswork.' },
+          { n:8, t: 'The saga pattern manages distributed transactions: a sequence of local transactions with compensating actions for rollback.' },
+          { n:9, t: 'Event sourcing: store events, not state. The current state is a projection. This enables audit logs, replay, and temporal queries.' },
+          { n:10, t: 'Microservices are a team-scaling pattern, not a performance pattern. Don\'t reach for them until your monolith is actually straining.' },
+        ]
+      },
+      {
+        id: 'scalability',
+        title: 'Scalability & Performance',
+        tagline: 'Don\'t optimize for scale you don\'t have yet.',
+        verses: [
+          { n:1, t: 'Measure first. Optimize second. Assume last. The profiler reveals truth; intuition reveals bias.' },
+          { n:2, t: 'Horizontal scaling adds instances. Vertical scaling adds resources to one instance. Design for horizontal from the start.', key: true },
+          { n:3, t: 'Stateless services scale horizontally without coordination. Stateful services must partition. Know where your state lives.' },
+          { n:4, t: 'Load balancing distributes the work. Round-robin is simple. Least-connections is smarter for unequal workloads.' },
+          { n:5, t: 'Database read replicas offload reads. CQRS separates the read model from the write model entirely.' },
+          { n:6, t: 'Design your shard key to distribute data evenly. Hot shards are the enemy of horizontal scale.', key: true },
+          { n:7, t: 'Async processing: don\'t make the user wait for work that can happen later. Queues, workers, and webhooks are your tools.' },
+          { n:8, t: 'The 80/20 rule of performance: 20% of the code causes 80% of the slowness. Find it before rewriting the rest.' },
+          { n:9, t: 'Cold starts are the price of serverless. Understand the tradeoff before committing your architecture to it.' },
+          { n:10, t: 'Graceful degradation: when something fails at scale, show less — not nothing. Degrade with dignity.' },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'devops',
+    name: 'DevOps',
+    subtitle: 'Shipping and keeping software alive.',
+    chapters: [
+      {
+        id: 'git',
+        title: 'Git',
+        tagline: 'Every commit is a message to the future. Write it clearly.',
+        verses: [
+          { n:1, t: 'A commit message is documentation. Write in the imperative: "Add user auth", not "Added" or "Adding".' },
+          { n:2, t: 'Commit often, but commit meaningfully. One commit that does one thing is better than one commit that does ten.', key: true },
+          { n:3, t: 'Branch per feature, branch per fix. The main branch is shared ground. Protect it with PRs and CI gates.' },
+          { n:4, t: '<code>git rebase</code> rewrites history. Use it to clean your local work before sharing. Never rebase published commits.' },
+          { n:5, t: '<code>.gitignore</code> is a statement about what your repository is not. Keep it honest.' },
+          { n:6, t: 'Code review is knowledge transfer, not quality control. Learn from every review you give and receive.', key: true },
+          { n:7, t: 'Squash merge keeps a clean main history. Merge commits preserve branch history. Know what your team values.' },
+          { n:8, t: 'In a world of supply chain attacks, signed commits matter. Sign your work.' },
+          { n:9, t: '<code>git bisect</code> finds the commit that broke something. Use it before blaming unrelated changes.' },
+        ]
+      },
+      {
+        id: 'cicd',
+        title: 'CI/CD',
+        tagline: 'What can\'t be deployed continuously can\'t be trusted.',
+        verses: [
+          { n:1, t: 'Continuous Integration means merging to main often. The longer a branch lives, the more painful its integration.' },
+          { n:2, t: 'The CI pipeline: lint, type-check, unit tests, integration tests, build. In that order of speed.', key: true },
+          { n:3, t: 'A pipeline that takes an hour is a pipeline that gets bypassed. Keep it under ten minutes.' },
+          { n:4, t: 'Deployment should be boring. If it\'s exciting, it\'s risky. Automate until there\'s nothing left to fear.' },
+          { n:5, t: 'Blue-green deployment: two production environments. Route to green; keep blue as your instant rollback.' },
+          { n:6, t: 'Canary releases send a fraction of traffic to new code. Let 5% of users find the bug before 100% suffer it.', key: true },
+          { n:7, t: 'Feature flags separate deployment from release. Deploy dark; turn on when ready.' },
+          { n:8, t: 'Every production env var belongs in your secrets manager. Never in your repo. Never in your container image.' },
+          { n:9, t: 'The deployment pipeline is code. Version it, review it, test it.' },
+        ]
+      },
+      {
+        id: 'containers',
+        title: 'Containers & Cloud',
+        tagline: 'Package once, run anywhere.',
+        verses: [
+          { n:1, t: 'Docker is the vessel, not the destination. What matters is the application inside and the orchestration around it.' },
+          { n:2, t: 'Every Dockerfile layer adds size. Use multi-stage builds: compile in one stage, run in a minimal second stage.', key: true },
+          { n:3, t: 'Never run containers as root in production. Least privilege applies to processes as much as to humans.' },
+          { n:4, t: 'Kubernetes orchestrates — it does not simplify. Add it when your org scales to where its complexity is justified.' },
+          { n:5, t: 'Infrastructure as Code: every resource defined in code, versioned in git, reviewed in PRs.' },
+          { n:6, t: 'Terraform, Pulumi, CDK — pick one and master it. The cloud console is for exploring; IaC is for governing.', key: true },
+          { n:7, t: 'Design for multi-region only when your uptime requirements demand it. Single-region is simpler and simpler is more reliable.' },
+          { n:8, t: 'The cloud bill is the tax on your architectural decisions. Review it monthly.' },
+          { n:9, t: 'Observability: metrics, logs, and traces. Without all three, you\'re flying blind.' },
+          { n:10, t: 'Serverless is excellent for event-driven, infrequent, short-lived work. It\'s poor for persistent connections.' },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'craft',
+    name: 'The Craft',
+    subtitle: 'Code quality, testing, and professional standards.',
+    chapters: [
+      {
+        id: 'clean-code',
+        title: 'Clean Code',
+        tagline: 'Clean code reads like well-written prose.',
+        verses: [
+          { n:1, t: 'Name variables, functions, and classes for what they are and do. A good name is worth more than a comment.' },
+          { n:2, t: 'A function does one thing. If you can\'t describe it in one sentence, it does too much.', key: true },
+          { n:3, t: 'A function that takes a boolean parameter usually needs to be two separate functions. The boolean is a sign of mixed responsibilities.' },
+          { n:4, t: 'Comments explain WHY. Code explains WHAT. If your code needs a comment to explain what it does, make it more readable.' },
+          { n:5, t: 'Dead code is dead weight. Delete it. Git is your history — deleted code is archived, not lost.' },
+          { n:6, t: 'Magic numbers and strings should be named constants. <code>7</code> says nothing; <code>MAX_RETRIES</code> says everything.', key: true },
+          { n:7, t: 'Error handling is a first-class concern, not an afterthought. Handle errors at the right layer; propagate what you can\'t resolve.' },
+          { n:8, t: 'Wait for the third occurrence before extracting a pattern. Premature abstraction creates the wrong abstraction.' },
+          { n:9, t: 'Leave the codebase cleaner than you found it. Every PR is a chance to improve, not just to add.' },
+          { n:10, t: 'Code reviews are about code, not about people. Critique the work, affirm the person. These are different.' },
+        ]
+      },
+      {
+        id: 'testing',
+        title: 'Testing',
+        tagline: 'Untested code is assumed code.',
+        verses: [
+          { n:1, t: 'The test pyramid: many unit tests at the base, fewer integration tests in the middle, fewest E2E tests at the top.' },
+          { n:2, t: 'Test behavior, not implementation. If refactoring breaks your tests without changing behavior, the tests are wrong.', key: true },
+          { n:3, t: 'A test that can\'t fail is not a test. Make sure your assertions would actually catch the bug they\'re meant to catch.' },
+          { n:4, t: 'TDD: write the failing test first. Let it describe the feature. Then make it pass. Then clean it up.' },
+          { n:5, t: 'Test the edge cases: null, empty, negative, maximum, concurrent. That\'s where bugs hide.' },
+          { n:6, t: 'A flaky test is worse than no test. It erodes trust in the entire suite. Fix it or delete it, never tolerate it.', key: true },
+          { n:7, t: 'Integration tests that hit real databases find real bugs. Tests that mock the database find mock bugs.' },
+          { n:8, t: 'Code coverage is a floor, not a ceiling. 80% with meaningful tests beats 100% with trivial ones.' },
+          { n:9, t: 'Property-based testing generates inputs to find failures you didn\'t imagine. Use it for pure functions with complex invariants.' },
+          { n:10, t: 'Mutation testing asks: can your tests detect a small change in the code? If not, they\'re not testing the right things.' },
+        ]
+      },
+      {
+        id: 'professionalism',
+        title: 'The Professional',
+        tagline: 'Engineering is a responsibility, not just a skill.',
+        verses: [
+          { n:1, t: 'Say no when you need to. The engineer who agrees to everything delivers nothing well.' },
+          { n:2, t: 'Estimates are not promises. Say: "I think this will take three days — I\'ll update you as I learn more."', key: true },
+          { n:3, t: 'Tech debt is a loan. Sometimes it\'s the right call. Document it and schedule the repayment.' },
+          { n:4, t: 'Don\'t heroically fix production alone at midnight. Build systems that don\'t require heroes.' },
+          { n:5, t: 'The on-call rotation is a shared burden. Whoever builds the system should be on-call for it.' },
+          { n:6, t: 'Post-mortems are not blame sessions. The question is always: what did the system allow, and how do we prevent recurrence?', key: true },
+          { n:7, t: 'Write documentation when the knowledge is fresh. Later you won\'t remember what seems obvious right now.' },
+          { n:8, t: 'Surface blockers early. A manager who doesn\'t know there\'s a problem can\'t help solve it.' },
+          { n:9, t: 'Give credit generously. Take responsibility appropriately. Engineers who do both build trust faster than all others.' },
+          { n:10, t: 'Mentor those behind you. Learn from those ahead. The whole field gets richer when knowledge flows both ways.' },
+          { n:11, t: 'Sleep, move, rest. The rested engineer makes better decisions than the heroic one.', key: true },
+          { n:12, t: 'You are not your code. Code gets deleted, refactored, and replaced. The habits of thought and craft — those endure.' },
+        ]
+      },
+    ]
+  },
+];
+
+// ── State ──
+const state = {
+  view: 'home',
+  bookIdx: 0,
+  dark: localStorage.getItem('fsbible-dark') === '1',
+  fontSize: parseFloat(localStorage.getItem('fsbible-fontsize') || '18'),
+  openBooks: JSON.parse(localStorage.getItem('fsbible-open-books') || '{}'),
+};
+
+// ── Init ──
+function init() {
+  applyTheme();
+  applyFont();
+  buildSidebar();
+  renderHome();
+  bindEvents();
+  initScrollProgress();
+}
+
+function applyTheme() {
+  document.documentElement.classList.toggle('dark', state.dark);
+}
+function applyFont() {
+  document.documentElement.style.fontSize = state.fontSize + 'px';
+  localStorage.setItem('fsbible-fontsize', state.fontSize);
+}
+
+// ── Sidebar ──
+function buildSidebar() {
+  const list = document.getElementById('book-list');
+  list.innerHTML = BOOKS.map((book, bi) => {
+    const isOpen = !!state.openBooks[bi];
+    return `
+      <div class="book-entry">
+        <button class="book-title-btn ${isOpen ? 'open' : ''}" onclick="toggleBook(${bi})">
+          <span>${book.name}</span>
+          <span class="arrow">▶</span>
+        </button>
+        <div class="chapter-links ${isOpen ? 'open' : ''}" id="cl-${bi}">
+          ${book.chapters.map((ch, ci) => `
+            <a class="chapter-link" onclick="goToChapter(${bi},${ci})" id="cl-${bi}-${ci}">${ch.title}</a>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleBook(bi) {
+  state.openBooks[bi] = !state.openBooks[bi];
+  localStorage.setItem('fsbible-open-books', JSON.stringify(state.openBooks));
+  document.querySelectorAll('.book-title-btn')[bi].classList.toggle('open', !!state.openBooks[bi]);
+  document.getElementById('cl-' + bi).classList.toggle('open', !!state.openBooks[bi]);
+}
+
+function setActiveLink(bi, ci) {
+  document.querySelectorAll('.chapter-link').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById(`cl-${bi}-${ci}`);
+  if (el) el.classList.add('active');
+}
+
+// ── Home ──
+function renderHome() {
+  state.view = 'home';
+  document.getElementById('breadcrumb').innerHTML = '<strong>FSBible</strong>';
+  document.querySelectorAll('.chapter-link').forEach(el => el.classList.remove('active'));
+
+  const totalVerses = BOOKS.reduce((a, b) => a + b.chapters.reduce((c, d) => c + d.verses.length, 0), 0);
+  const totalChapters = BOOKS.reduce((a, b) => a + b.chapters.length, 0);
+
+  document.getElementById('content').innerHTML = `
+    <div id="home">
+      <div class="home-header">
+        <div class="home-title">FSBible</div>
+        <p class="home-desc">
+          Principles, patterns, and hard-won wisdom for engineers who build across the full stack.
+          Read it often. Apply it with judgment.
+        </p>
+        <p class="home-stats">
+          <span>${BOOKS.length} Books</span>
+          <span>${totalChapters} Chapters</span>
+          <span>${totalVerses} Verses</span>
+        </p>
+      </div>
+
+      <div class="toc-label">Contents</div>
+      ${BOOKS.map((book, bi) => `
+        <div class="toc-book" onclick="goToBook(${bi})">
+          <span class="toc-num">${String(bi + 1).padStart(2, '0')}</span>
+          <div class="toc-info">
+            <div class="toc-book-name">${book.name}</div>
+            <div class="toc-book-desc">${book.subtitle}</div>
+          </div>
+          <span class="toc-arrow">→</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  window.scrollTo(0, 0);
+}
+
+// ── Book view ──
+function goToBook(bi) {
+  state.view = 'book';
+  state.bookIdx = bi;
+  const book = BOOKS[bi];
+
+  state.openBooks[bi] = true;
+  localStorage.setItem('fsbible-open-books', JSON.stringify(state.openBooks));
+  buildSidebar();
+  setActiveLink(bi, 0);
+
+  document.getElementById('breadcrumb').innerHTML =
+    `<strong>${book.name}</strong>`;
+
+  document.getElementById('content').innerHTML = `
+    <div id="scripture">
+      <div class="book-header">
+        <div class="book-eyebrow">FSBible · Book ${bi + 1} of ${BOOKS.length}</div>
+        <div class="book-name">${book.name}</div>
+        <div class="book-subtitle">${book.subtitle}</div>
+      </div>
+      ${book.chapters.map((ch, ci) => renderChapter(ch, ci, bi)).join('<div class="chapter-sep">· · ·</div>')}
+    </div>
+    <div id="nav-footer">
+      <button class="nav-btn" onclick="prevBook()" ${bi === 0 ? 'disabled' : ''}>
+        ← ${bi > 0 ? BOOKS[bi-1].name : ''}
+      </button>
+      <button class="nav-btn" onclick="nextBook()" ${bi === BOOKS.length-1 ? 'disabled' : ''}>
+        ${bi < BOOKS.length-1 ? BOOKS[bi+1].name + ' →' : ''}
+      </button>
+    </div>
+  `;
+
+  window.scrollTo(0, 0);
+  observeChapters(bi);
+}
+
+function renderChapter(ch, ci, bi) {
+  const verses = ch.verses.map((v, i) => `
+    <div class="verse">
+      <span class="vnum">${v.n}</span>
+      <span class="vtext${v.key ? ' key' : ''}">${v.t}</span>
+    </div>
+  `).join('');
+
+  return `
+    <div class="chapter" id="ch-${bi}-${ci}">
+      <div class="chapter-header">
+        <div class="chapter-eyebrow">Chapter ${ci + 1}</div>
+        <div class="chapter-title">${ch.title}</div>
+        <div class="chapter-tagline">${ch.tagline}</div>
+      </div>
+      <div class="verses">${verses}</div>
+    </div>
+  `;
+}
+
+function goToChapter(bi, ci) {
+  if (state.view !== 'book' || state.bookIdx !== bi) {
+    goToBook(bi);
+    setTimeout(() => scrollToChapter(bi, ci), 80);
+  } else {
+    scrollToChapter(bi, ci);
+  }
+  setActiveLink(bi, ci);
+  closeSidebarMobile();
+}
+
+function scrollToChapter(bi, ci) {
+  const el = document.getElementById(`ch-${bi}-${ci}`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function prevBook() { if (state.bookIdx > 0) goToBook(state.bookIdx - 1); }
+function nextBook() { if (state.bookIdx < BOOKS.length - 1) goToBook(state.bookIdx + 1); }
+
+// ── Chapter scroll spy ──
+let chObserver = null;
+function observeChapters(bi) {
+  if (chObserver) chObserver.disconnect();
+  chObserver = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const ci = parseInt(e.target.id.split('-')[2]);
+        setActiveLink(bi, ci);
+      }
+    });
+  }, { rootMargin: '-15% 0px -65% 0px' });
+
+  BOOKS[bi].chapters.forEach((_, ci) => {
+    const el = document.getElementById(`ch-${bi}-${ci}`);
+    if (el) chObserver.observe(el);
+  });
+}
+
+// ── Events ──
+function bindEvents() {
+  document.getElementById('menu-btn').addEventListener('click', toggleSidebar);
+  document.getElementById('home-btn').addEventListener('click', renderHome);
+  document.getElementById('overlay').addEventListener('click', closeSidebarMobile);
+
+  document.getElementById('dark-toggle').addEventListener('click', () => {
+    state.dark = !state.dark;
+    localStorage.setItem('fsbible-dark', state.dark ? '1' : '0');
+    applyTheme();
+  });
+  document.getElementById('font-up').addEventListener('click', () => {
+    state.fontSize = Math.min(26, state.fontSize + 1);
+    applyFont();
+  });
+  document.getElementById('font-down').addEventListener('click', () => {
+    state.fontSize = Math.max(14, state.fontSize - 1);
+    applyFont();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' && state.view === 'book') nextBook();
+    if (e.key === 'ArrowLeft' && state.view === 'book') prevBook();
+  });
+}
+
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const main = document.getElementById('main');
+  const overlay = document.getElementById('overlay');
+  const mobile = window.innerWidth <= 860;
+
+  if (mobile) {
+    sidebar.classList.toggle('visible');
+    overlay.classList.toggle('visible', sidebar.classList.contains('visible'));
+  } else {
+    sidebar.classList.toggle('hidden');
+    main.classList.toggle('full', sidebar.classList.contains('hidden'));
+  }
+}
+
+function closeSidebarMobile() {
+  if (window.innerWidth <= 860) {
+    document.getElementById('sidebar').classList.remove('visible');
+    document.getElementById('overlay').classList.remove('visible');
+  }
+}
+
+// ── Reading progress ──
+function initScrollProgress() {
+  const bar = document.getElementById('progress-bar');
+  window.addEventListener('scroll', () => {
+    const total = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = total > 0 ? (window.scrollY / total * 100) + '%' : '0';
+  }, { passive: true });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
